@@ -28,7 +28,9 @@ public abstract class IntegrationTest {
 	@BeforeEach
 	void resetState() {
 		clock.setVn("2026-12-08T10:00:00");
-		jdbc.execute("truncate task, series, day_note, push_subscription, sent_notification, login_token restart identity cascade");
+		jdbc.execute("truncate task, series, label, day_note, push_subscription, sent_notification, login_token restart identity cascade");
+		jdbc.execute("insert into label (name, color, sort_order) values ('Trường', '#2563EB', 1), ('Dạy thêm', '#16A34A', 2), ('Tiệm sách', '#D97706', 3)");
+		jdbc.execute("update app_settings set morning_time = '06:30'");
 	}
 
 	protected Cookie loginCookie() throws Exception {
