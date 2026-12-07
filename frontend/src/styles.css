@@ -141,15 +141,18 @@ textarea.input { min-height: 88px; resize: vertical; }
 .backdrop {
   position: fixed; inset: 0; z-index: 20; background: rgb(15 23 42 / 0.4);
   display: flex; align-items: flex-end; justify-content: center;
-  animation: fade-in 160ms var(--ease);
+  transition: opacity 160ms var(--ease);
 }
-.backdrop[hidden] { display: none; }
 .sheet {
   width: 100%; max-width: 560px; max-height: calc(100dvh - var(--safe-top) - 24px); overflow-y: auto;
   background: var(--c-bg); border-radius: 16px 16px 0 0;
   padding: 8px 16px calc(16px + var(--safe-bottom));
-  animation: slide-up 220ms var(--ease);
+  transition: transform 220ms var(--ease);
 }
+/* Sheet đóng: ẩn bằng opacity (không display:none) để ô tên vẫn focus được khi bấm + */
+.backdrop[data-open='false'] { opacity: 0; pointer-events: none; }
+.backdrop[data-open='false'] .sheet { transform: translateY(32px); }
+.backdrop.center { animation: fade-in 160ms var(--ease); }
 .sheet-handle { width: 36px; height: 5px; border-radius: 3px; background: #cbd5e1; margin: 0 auto 8px; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .sheet-title { font-size: 1.125rem; margin: 0; }

@@ -1,11 +1,101 @@
-import type { Label } from '../api/types'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api } from '../api/client'
+import type { Day, Item, Label, Today } from '../api/types'
+import Icon from '../components/Icon'
+import TaskRow from '../components/TaskRow'
+import TaskSheet from '../components/TaskSheet'
 import { formatDayTitle } from '../lib/dates'
+import { setDone } from '../lib/taskApi'
 
-// Khung tạm của Task 6; Task 7 làm đầy đủ.
-export default function DayScreen({ date }: { date: string; isToday: boolean; labels: Label[]; onBack?: () => void }) {
+type Props = { date: string; isToday: boolean; labels: Label[]; onBack?: () => void }
+
+export default function DayScreen({ date, isToday, labels, onBack }: Props) {
+  const [data, setData] = useState<(Day & Partial<Today>) | null>(null)
+  const [loadError, setLoadError] = useState(false)
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const [editing, setEditing] = useState<Item | undefined>()
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const load = useCallback(() => {
+    api<Day & Partial<Today>>(isToday ? '/today' : `/days/${date}`)
+      .then((d) => { setData(d); setLoadError(false) })
+      .catch(() => setLoadError(true))
+  }, [date, isToday])
+
+  useEffect(load, [load])
+
+  function openAdd() {
+    setEditing(undefined)
+    setSheetOpen(true)
+    inputRef.current?.focus() // phải gọi ngay trong lúc bấm thì iOS mới bật bàn phím
+  }
+
+  function openEdit(item: Item) {
+    setEditing(item)
+    setSheetOpen(true)
+  }
+
+  async function toggle(item: Item) {
+    const flip = (i: Item) => (i === item ? { ...i, done: !i.done } : i)
+    setData((d) => d && { ...d, items: d.items.map(flip), overdue: d.overdue?.map(flip) })
+    try {
+      await setDone(item, !item.done)
+    } finally {
+      load()
+    }
+  }
+
+  const timed = data?.items.filter((i) => i.startTime) ?? []
+  const untimed = data?.items.filter((i) => !i.startTime) ?? []
+
   return (
     <main className="screen">
-      <h1 className="screen-title">{formatDayTitle(date)}</h1>
+      <header className="screen-header">
+        {onBack && <button type="button" className="icon-btn" aria-label="Quay lại" onClick={onBack}><Icon name="back" /></button>}
+        <div>
+          {isToday && <p className="muted" style={{ margin: 0 }}>Hôm nay</p>}
+          <h1 className="screen-title">{formatDayTitle(date)}</h1>
+        </div>
+      </header>
+
+      {loadError && <p role="alert" className="error">Không tải được dữ liệu. Mở lại app để thử lại.</p>}
+
+      {data?.deadlines?.map(({ item, daysLeft }) => (
+        <button key={item.taskId} type="button" className="deadline-banner" style={{ width: '100%', textAlign: 'left' }}
+          onClick={() => openEdit(item)}>
+          <Icon name="alert" />
+          <span>{item.title}: {daysLeft === 0 ? 'hạn hôm nay' : `còn ${daysLeft} ngày`}</span>
+        </button>
+      ))}
+
+      <section className="section" aria-label="Lịch">
+        <h2 className="section-title">Lịch</h2>
+        {timed.length === 0 ? <p className="empty">Chưa có lịch.</p> : (
+          <ul className="card" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+            {timed.map((i) => (
+              <TaskRow key={`${i.taskId}-${i.seriesId}-${i.occurrenceDate}`} item={i} labels={labels} showTime onToggle={toggle} onOpen={openEdit} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section className="section" aria-label="Việc cần làm">
+        <h2 className="section-title">Việc cần làm</h2>
+        {untimed.length === 0 ? <p className="empty">Chưa có việc.</p> : (
+          <ul className="card" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+            {untimed.map((i) => (
+              <TaskRow key={`${i.taskId}-${i.seriesId}-${i.occurrenceDate}`} item={i} labels={labels} onToggle={toggle} onOpen={openEdit} />
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <button type="button" className="fab" aria-label="Thêm việc" onClick={openAdd}>
+        <Icon name="plus" size={22} />Thêm
+      </button>
+
+      <TaskSheet open={sheetOpen} date={date} item={editing} labels={labels} inputRef={inputRef}
+        onClose={() => setSheetOpen(false)} onSaved={() => { setSheetOpen(false); load() }} />
     </main>
   )
 }
