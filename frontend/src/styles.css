@@ -197,3 +197,16 @@ textarea.input { min-height: 88px; resize: vertical; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ---------- Cài đặt ---------- */
+.settings-row { align-items: center; gap: 12px; padding: 0 8px 0 16px; }
+.settings-add {
+  width: 100%; border-left: 0; border-right: 0; border-top: 0; background: none;
+  color: var(--c-primary); font-weight: 600; font-size: 1rem; padding-left: 12px; gap: 8px;
+}
+.settings-add:active { background: var(--c-subtle); }
+.settings-pad { padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+.label-editor { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--c-border); background: var(--c-subtle); }
+.label-editor .chips { gap: 8px; }
+.push-right { margin-left: auto; }
+.settings-logout { width: 100%; }
