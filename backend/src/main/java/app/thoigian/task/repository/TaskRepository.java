@@ -13,6 +13,14 @@ import java.util.Optional;
 public interface TaskRepository extends JpaRepository<Task, Long> {
 	List<Task> findBySeriesIdIsNullAndDateBetweenOrderByCreatedAtAscIdAsc(LocalDate from, LocalDate to);
 
+	/** Việc một lần (kể cả deadline) chưa xong của các ngày trước. Buổi lặp không tính. */
+	@Query("select t from Task t where t.seriesId is null and t.doneAt is null and t.date < :today order by t.date, t.createdAt, t.id")
+	List<Task> overdue(LocalDate today);
+
+	@Query("select t from Task t where t.seriesId is null and t.isDeadline = true and t.doneAt is null"
+			+ " and t.date between :from and :to order by t.date, t.createdAt, t.id")
+	List<Task> openDeadlinesBetween(LocalDate from, LocalDate to);
+
 	Optional<Task> findBySeriesIdAndOccurrenceDate(Long seriesId, LocalDate occurrenceDate);
 
 	@Query("select t from Task t where t.seriesId is not null"

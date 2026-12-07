@@ -60,6 +60,16 @@ public class TaskService {
 		return out;
 	}
 
+	@Transactional(readOnly = true)
+	public List<ItemDto> overdue(LocalDate today) {
+		return tasks.overdue(today).stream().map(t -> ItemDto.of(t, null)).toList();
+	}
+
+	@Transactional(readOnly = true)
+	public List<ItemDto> openDeadlinesBetween(LocalDate from, LocalDate to) {
+		return tasks.openDeadlinesBetween(from, to).stream().map(t -> ItemDto.of(t, null)).toList();
+	}
+
 	@Transactional
 	public ItemDto create(TaskInput in) {
 		String title = in.title();
