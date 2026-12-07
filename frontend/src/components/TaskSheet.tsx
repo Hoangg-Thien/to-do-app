@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { api, json } from '../api/client'
-import type { Day, Item, Label, TaskInput } from '../api/types'
+import type { Day, Item, Label, Scope, TaskInput } from '../api/types'
 import { checkDates, findConflicts } from '../lib/conflicts'
 import { WEEKDAY_SHORT, formatDayTitle } from '../lib/dates'
+import type { AskScope } from '../lib/useAskScope'
 import Icon from './Icon'
 
 const REMIND_OPTIONS: [string, string][] = [
@@ -73,18 +74,7 @@ function changedFields(item: Item, f: Form): TaskInput {
   return body
 }
 
-export type SaveEdit = (item: Item, body: TaskInput) => Promise<boolean>
-
-/** Mặc định: việc một lần PATCH /tasks; buổi lặp dùng THIS, đổi thứ lặp thì FOLLOWING (Task 8 thay bằng hộp hỏi). */
-const defaultSaveEdit: SaveEdit = async (item, body) => {
-  if (item.seriesId == null) {
-    await api(`/tasks/${item.taskId}`, json('PATCH', body))
-  } else {
-    const scope = body.repeatWeekdays ? 'FOLLOWING' : 'THIS'
-    await api(`/series/${item.seriesId}/occurrences/${item.occurrenceDate}?scope=${scope}`, json('PATCH', body))
-  }
-  return true
-}
+const occurrenceUrl = (item: Item, scope: Scope) => `/series/${item.seriesId}/occurrences/${item.occurrenceDate}?scope=${scope}`
 
 type Props = {
   open: boolean
@@ -95,12 +85,11 @@ type Props = {
   onClose: () => void
   /** Ô tên luôn nằm trong DOM để màn gọi focus() ngay trong lúc bấm nút + (iOS mới bật bàn phím). */
   inputRef: RefObject<HTMLInputElement | null>
-  saveEdit?: SaveEdit
-  extraActions?: React.ReactNode
-  notice?: string
+  /** Hỏi "Chỉ lần này / Từ giờ về sau" khi sửa hoặc xóa buổi lặp; null = Hủy. */
+  askScope?: AskScope
 }
 
-export default function TaskSheet({ open, date, item, labels, onSaved, onClose, inputRef, saveEdit = defaultSaveEdit, extraActions, notice }: Props) {
+export default function TaskSheet({ open, date, item, labels, onSaved, onClose, inputRef, askScope = async () => 'THIS' }: Props) {
   const [form, setForm] = useState<Form>(() => fromItem(item, date))
   const [details, setDetails] = useState(!!item)
   const [warnings, setWarnings] = useState<string[]>([])
@@ -119,6 +108,7 @@ export default function TaskSheet({ open, date, item, labels, onSaved, onClose, 
 
   const isSeries = item?.seriesId != null
   const weekdaysChanged = isSeries && !sameDays(form.weekdays, item!.repeatWeekdays ?? [])
+  const dateChanged = isSeries && form.date !== item!.date
   const repeatDays = !item ? (form.isDeadline ? [] : form.weekdays) : weekdaysChanged ? form.weekdays : []
   const showRepeat = !form.isDeadline && (!item || isSeries)
 
@@ -174,9 +164,35 @@ export default function TaskSheet({ open, date, item, labels, onSaved, onClose, 
     setForm((f) => ({ ...f, weekdays: f.weekdays.includes(d) ? f.weekdays.filter((x) => x !== d) : [...f.weekdays, d].sort() }))
   }
 
+  async function remove() {
+    if (!item || busy) return
+    let url: string
+    if (item.seriesId == null) {
+      if (!window.confirm(`Xóa “${item.title}”?`)) return
+      url = `/tasks/${item.taskId}`
+    } else {
+      const scope = await askScope('Xóa buổi này hay cả chuỗi?')
+      if (!scope) return
+      url = occurrenceUrl(item, scope)
+    }
+    setBusy(true)
+    try {
+      await api(url, { method: 'DELETE' })
+      onSaved()
+    } catch {
+      setError('Chưa xóa được. Thử lại sau.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!form.title.trim() || busy) return
+    if (dateChanged && weekdaysChanged) {
+      setError('Đổi ngày và đổi thứ lặp cần lưu riêng từng lần.')
+      return
+    }
     if (isSeries && form.weekdays.length === 0) {
       setError('Chọn ít nhất một thứ. Muốn ngừng lặp thì xóa "Từ giờ về sau".')
       return
@@ -188,7 +204,16 @@ export default function TaskSheet({ open, date, item, labels, onSaved, onClose, 
         await api('/tasks', json('POST', createBody(form)))
       } else {
         const body = changedFields(item, form)
-        if (Object.keys(body).length > 0 && !(await saveEdit(item, body))) return
+        if (Object.keys(body).length > 0) {
+          if (item.seriesId == null) {
+            await api(`/tasks/${item.taskId}`, json('PATCH', body))
+          } else {
+            // Đổi ngày chỉ áp cho buổi này, đổi thứ lặp áp từ buổi này về sau; còn lại thì hỏi
+            const scope = dateChanged ? 'THIS' : weekdaysChanged ? 'FOLLOWING' : await askScope()
+            if (!scope) return
+            await api(occurrenceUrl(item, scope), json('PATCH', body))
+          }
+        }
       }
       onSaved()
     } catch {
@@ -272,13 +297,15 @@ export default function TaskSheet({ open, date, item, labels, onSaved, onClose, 
             </>
           )}
 
-          {notice && <p className="hint">{notice}</p>}
+          {dateChanged && <p className="hint">Đổi ngày chỉ áp dụng cho buổi này</p>}
+          {weekdaysChanged && <p className="hint">Đổi thứ lặp áp dụng từ buổi này về sau</p>}
           {warnings.map((w) => (
             <p key={w} className="warning"><Icon name="alert" size={18} /><span>{w}</span></p>
           ))}
           {error && <p role="alert" className="error">{error}</p>}
           <button className="btn btn-primary" disabled={!form.title.trim() || busy}>Lưu</button>
-          {extraActions}
+          {item && <button type="button" className="btn btn-ghost btn-danger" disabled={busy} onClick={remove}>
+            <Icon name="trash" size={18} />Xóa</button>}
         </div>
       </form>
     </div>

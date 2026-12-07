@@ -2,10 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/client'
 import type { Day, Item, Label, Today } from '../api/types'
 import Icon from '../components/Icon'
+import DayNote from '../components/DayNote'
+import OverdueSection from '../components/OverdueSection'
 import TaskRow from '../components/TaskRow'
 import TaskSheet from '../components/TaskSheet'
 import { formatDayTitle } from '../lib/dates'
 import { setDone } from '../lib/taskApi'
+import { useAskScope } from '../lib/useAskScope'
 
 type Props = { date: string; isToday: boolean; labels: Label[]; onBack?: () => void }
 
@@ -15,6 +18,7 @@ export default function DayScreen({ date, isToday, labels, onBack }: Props) {
   const [sheetOpen, setSheetOpen] = useState(false)
   const [editing, setEditing] = useState<Item | undefined>()
   const inputRef = useRef<HTMLInputElement>(null)
+  const [askScope, scopeDialog] = useAskScope()
 
   const load = useCallback(() => {
     api<Day & Partial<Today>>(isToday ? '/today' : `/days/${date}`)
@@ -60,6 +64,10 @@ export default function DayScreen({ date, isToday, labels, onBack }: Props) {
 
       {loadError && <p role="alert" className="error">Không tải được dữ liệu. Mở lại app để thử lại.</p>}
 
+      {data?.overdue && data.overdue.length > 0 && (
+        <OverdueSection items={data.overdue} today={data.date} labels={labels} onChanged={load} onOpen={openEdit} />
+      )}
+
       {data?.deadlines?.map(({ item, daysLeft }) => (
         <button key={item.taskId} type="button" className="deadline-banner" style={{ width: '100%', textAlign: 'left' }}
           onClick={() => openEdit(item)}>
@@ -90,12 +98,15 @@ export default function DayScreen({ date, isToday, labels, onBack }: Props) {
         )}
       </section>
 
+      {data && <DayNote key={date} date={date} initial={data.note} />}
+
       <button type="button" className="fab" aria-label="Thêm việc" onClick={openAdd}>
         <Icon name="plus" size={22} />Thêm
       </button>
 
       <TaskSheet open={sheetOpen} date={date} item={editing} labels={labels} inputRef={inputRef}
-        onClose={() => setSheetOpen(false)} onSaved={() => { setSheetOpen(false); load() }} />
+        askScope={askScope} onClose={() => setSheetOpen(false)} onSaved={() => { setSheetOpen(false); load() }} />
+      {scopeDialog}
     </main>
   )
 }
