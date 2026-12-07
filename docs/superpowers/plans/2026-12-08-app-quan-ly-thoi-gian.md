@@ -69,15 +69,16 @@ backend/
   src/main/resources/db/migration/V1__init.sql
   src/main/java/app/thoigian/
     ThoiGianApplication.java      # main, Clock bean (Asia/Ho_Chi_Minh), @EnableScheduling, lệnh hash-password
-    auth/       AuthController, AuthFilter, LoginToken(+Repository), LoginThrottle
-    label/      Label(+Repository), LabelController
-    task/       Task(+Repository), Series(+Repository), ItemDto, TaskInput,
-                OccurrenceExpander (thuần), TaskService, TaskController, SeriesController
-    day/        DayNote(+Repository), DayService, DayController   # /today, /days, /week
-    settings/   AppSettings(+Repository), SettingsController
-    push/       PushSubscription(+Repository), PushSender, PushController
-    reminder/   Notice, ReminderPlanner (thuần), SentNotification(+Repository), ReminderJob
-  src/test/java/app/thoigian/...  # cùng cấu trúc; IntegrationTest base dùng Testcontainers
+    # Chia theo module, trong mỗi module chia theo tầng: controller/ service/ repository/ entity/ dto/ (+ filter/, job/ khi cần)
+    auth/       controller/AuthController, filter/AuthFilter, service/{LoginTokens, LoginThrottle}
+    label/      controller/LabelController, entity/Label, repository/LabelRepository
+    task/       controller/{TaskController, SeriesController}, service/{TaskService, OccurrenceExpander},
+                repository/{TaskRepository, SeriesRepository}, entity/{Task, Series}, dto/{ItemDto, TaskInput}
+    day/        controller/DayController, service/DayService, entity/DayNote, repository/DayNoteRepository
+    settings/   controller/SettingsController, entity/AppSettings, repository/AppSettingsRepository
+    push/       controller/PushController, service/PushSender, entity/PushSubscription, repository/PushSubscriptionRepository
+    reminder/   dto/Notice, service/ReminderPlanner (thuần), job/ReminderJob, entity/SentNotification, repository/SentNotificationRepository
+  src/test/java/app/thoigian/...  # test nằm cùng package với lớp được test; IntegrationTest base dùng Testcontainers
 frontend/
   package.json, vite.config.ts, index.html, public/icons/*
   src/main.tsx, App.tsx (tab Hôm nay / Tuần / Cài đặt + màn ngày), styles.css
