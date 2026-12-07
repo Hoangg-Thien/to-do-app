@@ -6,7 +6,7 @@ services:
       POSTGRES_DB: thoigian
       POSTGRES_USER: app
       POSTGRES_PASSWORD: app
-    ports: ["5433:5432"]
+    ports: ["5441:5432"]
     volumes: [dbdata:/var/lib/postgresql/data]
 volumes:
   dbdata:
