@@ -3,6 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import type { Label } from '../api/types'
 import SettingsScreen from './SettingsScreen'
+import { enablePush } from '../push/enablePush'
+
+vi.mock('../push/enablePush', () => ({ enablePush: vi.fn() }))
 
 const LABELS: Label[] = [
   { id: 1, name: 'Trường', color: '#2563EB' },
@@ -140,5 +143,26 @@ describe('SettingsScreen: tóm tắt sáng và đăng xuất', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }))
     expect(await screen.findByText('Chưa đăng xuất được. Thử lại sau.')).toBeInTheDocument()
     expect(onLoggedOut).not.toHaveBeenCalled()
+  })
+
+  it('bật thông báo trên iPhone chưa cài app thì hướng dẫn thêm vào màn hình chính', async () => {
+    vi.mocked(enablePush).mockResolvedValue('need-install')
+    setup()
+    await userEvent.click(screen.getByRole('button', { name: 'Bật thông báo' }))
+    expect(await screen.findByText(/Chia sẻ → Thêm vào MH chính/)).toBeInTheDocument()
+  })
+
+  it('bật thông báo thành công thì báo đã bật', async () => {
+    vi.mocked(enablePush).mockResolvedValue('enabled')
+    setup()
+    await userEvent.click(screen.getByRole('button', { name: 'Bật thông báo' }))
+    expect(await screen.findByText(/Đã bật thông báo trên máy này/)).toBeInTheDocument()
+  })
+
+  it('từ chối quyền thì chỉ cách mở lại trong Cài đặt iPhone', async () => {
+    vi.mocked(enablePush).mockResolvedValue('denied')
+    setup()
+    await userEvent.click(screen.getByRole('button', { name: 'Bật thông báo' }))
+    expect(await screen.findByText(/Cài đặt iPhone → Thông báo → Hôm nay/)).toBeInTheDocument()
   })
 })

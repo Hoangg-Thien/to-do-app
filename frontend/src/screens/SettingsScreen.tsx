@@ -3,6 +3,7 @@ import { api, json } from '../api/client'
 import type { Label } from '../api/types'
 import Icon from '../components/Icon'
 import LabelEditor from '../components/LabelEditor'
+import PushToggle from '../components/PushToggle'
 
 type Props = { labels: Label[]; onLabelsChanged: () => void; onLoggedOut: () => void }
 type Editing = { kind: 'new' } | { kind: 'edit'; id: number } | null
@@ -122,7 +123,7 @@ export default function SettingsScreen({ labels, onLabelsChanged, onLoggedOut }:
               : morningStatus === 'load-error' ? 'Không tải được giờ đã lưu.'
               : 'Mỗi sáng app gửi danh sách việc trong ngày vào giờ này.'}
           </p>
-          {/* Task 11: <PushToggle/> đặt ở đây */}
+          <PushToggle />
         </div>
       </section>
 

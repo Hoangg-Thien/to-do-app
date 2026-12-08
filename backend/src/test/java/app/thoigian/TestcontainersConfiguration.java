@@ -21,4 +21,10 @@ public class TestcontainersConfiguration {
 	MutableClock mutableClock() {
 		return new MutableClock();
 	}
+
+	@Bean
+	@Primary
+	FakePushGateway fakePushGateway() {
+		return new FakePushGateway();
+	}
 }
