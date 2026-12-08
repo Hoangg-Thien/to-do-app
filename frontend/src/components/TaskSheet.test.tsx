@@ -162,4 +162,50 @@ describe('TaskSheet', () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
     expect(calls(fetchMock)).toContainEqual({ url: '/api/tasks/5', method: 'PATCH', body: { startTime: null, endTime: null } })
   })
+
+  describe('ngày của màn đổi khi form đang mở (app hiện lại hôm sau)', () => {
+    function renderWithDate(date: string, extra: Partial<Parameters<typeof TaskSheet>[0]> = {}) {
+      const onSaved = vi.fn()
+      const props = { open: true, labels: LABELS, onSaved, onClose: vi.fn(), inputRef: createRef<HTMLInputElement>(), ...extra }
+      const view = render(<TaskSheet {...props} date={date} />)
+      return { onSaved, moveTo: (d: string) => view.rerender(<TaskSheet {...props} date={d} />) }
+    }
+
+    it('việc mới, chưa tự chọn ngày: ngày theo hôm nay mới, giữ chữ đang gõ', async () => {
+      const fetchMock = mockApi()
+      const { onSaved, moveTo } = renderWithDate('2026-12-08')
+      setField('Tên việc', 'Soạn bài')
+      moveTo('2026-12-09')
+      expect(screen.getByLabelText('Tên việc')).toHaveValue('Soạn bài')
+      await userEvent.click(screen.getByRole('button', { name: 'Thêm chi tiết' }))
+      expect(screen.getByLabelText('Ngày')).toHaveValue('2026-12-09')
+      await userEvent.click(screen.getByRole('button', { name: 'Lưu' }))
+      await waitFor(() => expect(onSaved).toHaveBeenCalled())
+      expect(calls(fetchMock)).toContainEqual({ url: '/api/tasks', method: 'POST', body: { title: 'Soạn bài', date: '2026-12-09' } })
+    })
+
+    it('việc mới, đã tự chọn ngày: giữ ngày đã chọn', async () => {
+      const fetchMock = mockApi()
+      const { onSaved, moveTo } = renderWithDate('2026-12-08')
+      setField('Tên việc', 'Họp phụ huynh')
+      await userEvent.click(screen.getByRole('button', { name: 'Thêm chi tiết' }))
+      setField('Ngày', '2026-12-20')
+      moveTo('2026-12-09')
+      expect(screen.getByLabelText('Ngày')).toHaveValue('2026-12-20')
+      await userEvent.click(screen.getByRole('button', { name: 'Lưu' }))
+      await waitFor(() => expect(onSaved).toHaveBeenCalled())
+      expect(calls(fetchMock)).toContainEqual({ url: '/api/tasks', method: 'POST', body: { title: 'Họp phụ huynh', date: '2026-12-20' } })
+    })
+
+    it('đang sửa việc cũ: giữ nguyên ngày của việc', async () => {
+      const fetchMock = mockApi()
+      const { onSaved, moveTo } = renderWithDate('2026-12-08', { item: item({ taskId: 7, title: 'Cũ', date: '2026-12-08' }) })
+      setField('Tên việc', 'Cũ đã sửa')
+      moveTo('2026-12-09')
+      expect(screen.getByLabelText('Ngày')).toHaveValue('2026-12-08')
+      await userEvent.click(screen.getByRole('button', { name: 'Lưu' }))
+      await waitFor(() => expect(onSaved).toHaveBeenCalled())
+      expect(calls(fetchMock)).toContainEqual({ url: '/api/tasks/7', method: 'PATCH', body: { title: 'Cũ đã sửa' } })
+    })
+  })
 })

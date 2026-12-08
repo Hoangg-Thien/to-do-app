@@ -56,6 +56,7 @@ describe('App: mở lại app sau khi chạy nền', () => {
       // Server tính "hôm nay" theo đồng hồ; giả lập bằng đồng hồ đang bị đặt giờ
       if (url === '/api/today') return Response.json({ date: todayVN(), overdue: [], deadlines: [], items: [], note: `ghi chú ${todayVN()}` })
       if (init?.method === 'PUT') return new Response(null, { status: 204 })
+      if (init?.method === 'POST') return Response.json({})
       return new Response(null, { status: 404 })
     })
   }
@@ -108,5 +109,9 @@ describe('App: mở lại app sau khi chạy nền', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/days/2026-12-08/note',
       expect.objectContaining({ method: 'PUT', body: JSON.stringify({ content: 'ghi chú đang gõ dở' }) })))
     expect(await screen.findByDisplayValue('ghi chú 2026-12-09')).toBeInTheDocument()
+    // Form thêm mới mở từ màn Hôm nay, chưa chọn ngày: lưu vào hôm nay mới
+    fireEvent.click(screen.getByRole('button', { name: 'Lưu' }))
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/tasks',
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ title: 'Soạn bài', date: '2026-12-09' }) })))
   })
 })

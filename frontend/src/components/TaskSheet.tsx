@@ -12,7 +12,8 @@ const REMIND_OPTIONS: [string, string][] = [
 
 type Form = {
   title: string
-  date: string
+  /** null = chưa tự chọn ngày: theo ngày của màn (màn Hôm nay đổi ngày khi app hiện lại hôm sau) */
+  date: string | null
   startTime: string
   endTime: string
   labelId: string
@@ -22,9 +23,9 @@ type Form = {
   weekdays: number[]
 }
 
-function fromItem(item: Item | undefined, date: string): Form {
+function fromItem(item: Item | undefined): Form {
   if (!item) {
-    return { title: '', date, startTime: '', endTime: '', labelId: '', isDeadline: false, remind: '30', note: '', weekdays: [] }
+    return { title: '', date: null, startTime: '', endTime: '', labelId: '', isDeadline: false, remind: '30', note: '', weekdays: [] }
   }
   return {
     title: item.title,
@@ -44,8 +45,8 @@ const numOrNull = (s: string) => (s === '' ? null : Number(s))
 const sameDays = (a: number[], b: number[]) => a.length === b.length && a.every((d, i) => d === b[i])
 
 /** Body POST cho việc mới: chỉ gửi trường đã điền, để thêm nhanh chỉ còn {title, date}. */
-function createBody(f: Form): TaskInput {
-  const body: TaskInput = { title: f.title.trim(), date: f.date }
+function createBody(f: Form, date: string): TaskInput {
+  const body: TaskInput = { title: f.title.trim(), date }
   if (f.startTime) {
     body.startTime = f.startTime
     if (f.endTime) body.endTime = f.endTime
@@ -62,7 +63,7 @@ function createBody(f: Form): TaskInput {
 function changedFields(item: Item, f: Form): TaskInput {
   const body: TaskInput = {}
   if (f.title.trim() !== item.title) body.title = f.title.trim()
-  if (f.date !== item.date) body.date = f.date
+  if (f.date != null && f.date !== item.date) body.date = f.date
   if (orNull(f.startTime) !== item.startTime) body.startTime = orNull(f.startTime)
   if (orNull(f.endTime) !== item.endTime) body.endTime = orNull(f.endTime)
   if (numOrNull(f.labelId) !== item.labelId) body.labelId = numOrNull(f.labelId)
@@ -90,7 +91,7 @@ type Props = {
 }
 
 export default function TaskSheet({ open, date, item, labels, onSaved, onClose, inputRef, askScope = async () => 'THIS' }: Props) {
-  const [form, setForm] = useState<Form>(() => fromItem(item, date))
+  const [form, setForm] = useState<Form>(() => fromItem(item))
   const [details, setDetails] = useState(!!item)
   const [warnings, setWarnings] = useState<string[]>([])
   const [error, setError] = useState('')
@@ -99,7 +100,7 @@ export default function TaskSheet({ open, date, item, labels, onSaved, onClose, 
 
   useEffect(() => {
     if (!open) return
-    setForm(fromItem(item, date))
+    setForm(fromItem(item))
     setDetails(!!item)
     setError('')
     setWarnings([])
@@ -108,6 +109,7 @@ export default function TaskSheet({ open, date, item, labels, onSaved, onClose, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, item])
 
+  const formDate = form.date ?? date
   const isSeries = item?.seriesId != null
   const weekdaysChanged = isSeries && !sameDays(form.weekdays, item!.repeatWeekdays ?? [])
   const dateChanged = isSeries && form.date !== item!.date
@@ -115,14 +117,14 @@ export default function TaskSheet({ open, date, item, labels, onSaved, onClose, 
   const showRepeat = !form.isDeadline && (!item || isSeries)
 
   // Xét trùng theo đúng ngày trong form (và các thứ lặp đã chọn), đợi 300ms sau lần đổi cuối.
-  const checkKey = `${form.date}|${form.startTime}|${form.endTime}|${repeatDays.join(',')}`
+  const checkKey = `${formDate}|${form.startTime}|${form.endTime}|${repeatDays.join(',')}`
   useEffect(() => {
     if (!open || !form.startTime) {
       setWarnings([])
       return
     }
     let cancelled = false
-    const base = weekdaysChanged ? item!.occurrenceDate! : form.date
+    const base = weekdaysChanged ? item!.occurrenceDate! : formDate
     const dates = checkDates(base, repeatDays)
     const load = (d: string) => {
       let p = dayCache.current.get(d)
@@ -204,7 +206,7 @@ export default function TaskSheet({ open, date, item, labels, onSaved, onClose, 
     setError('')
     try {
       if (!item) {
-        await api('/tasks', json('POST', createBody(form)))
+        await api('/tasks', json('POST', createBody(form, formDate)))
       } else {
         const body = changedFields(item, form)
         if (Object.keys(body).length > 0) {
@@ -248,7 +250,7 @@ export default function TaskSheet({ open, date, item, labels, onSaved, onClose, 
             <>
               <label className="field">
                 <span>Ngày</span>
-                <input className="input" type="date" value={form.date} required onChange={(e) => set('date', e.target.value)} />
+                <input className="input" type="date" value={formDate} required onChange={(e) => set('date', e.target.value)} />
               </label>
               <div className="grid-2">
                 <label className="field">
