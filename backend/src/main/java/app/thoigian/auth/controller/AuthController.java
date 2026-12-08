@@ -51,7 +51,7 @@ public class AuthController {
 			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
 		}
 		throttle.reset(ip);
-		return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie(tokens.create(), Duration.ofDays(400))).build();
+		return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie(tokens.create(), LoginTokens.LIFETIME)).build();
 	}
 
 	@PostMapping("/logout")

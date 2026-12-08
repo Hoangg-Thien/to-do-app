@@ -75,4 +75,13 @@ class AuthControllerTest extends IntegrationTest {
 		String stored = jdbc.queryForObject("select token_hash from login_token", String.class);
 		assertThat(stored).isNotEqualTo(sid.getValue()).hasSize(64);
 	}
+
+	@Test
+	void tokenExpiresAfter400DaysByAppClock() throws Exception {
+		Cookie sid = loginCookie();
+		clock.advanceMinutes(400L * 24 * 60 - 1);
+		mvc.perform(get("/api/auth/me").cookie(sid)).andExpect(status().isNoContent());
+		clock.advanceMinutes(1);
+		mvc.perform(get("/api/auth/me").cookie(sid)).andExpect(status().isUnauthorized());
+	}
 }

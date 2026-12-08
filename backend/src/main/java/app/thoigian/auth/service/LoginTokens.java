@@ -9,12 +9,15 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.sql.Timestamp;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.HexFormat;
 
 /** Token đăng nhập: cookie giữ token, DB chỉ giữ SHA-256 của nó. */
 @Component
 public class LoginTokens {
+	/** Token và cookie cùng sống 400 ngày (giới hạn tối đa trình duyệt cho phép). */
+	public static final Duration LIFETIME = Duration.ofDays(400);
 	private final JdbcClient db;
 	private final Clock clock;
 	private final SecureRandom random = new SecureRandom();
@@ -34,7 +37,9 @@ public class LoginTokens {
 	}
 
 	public boolean isValid(String token) {
-		return db.sql("select count(*) from login_token where token_hash = ?").param(hash(token))
+		// Mốc hết hạn tính theo bean Clock (không dùng now() của SQL) để giờ app và test đồng nhất
+		return db.sql("select count(*) from login_token where token_hash = ? and created_at > ?")
+				.params(hash(token), Timestamp.from(clock.instant().minus(LIFETIME)))
 				.query(Integer.class).single() > 0;
 	}
 
