@@ -152,4 +152,14 @@ describe('TaskSheet', () => {
     await waitFor(() => expect(onSaved).toHaveBeenCalled())
     expect(calls(fetchMock)).toContainEqual({ url: '/api/tasks/3', method: 'PATCH', body: { note: 'mới' } })
   })
+
+  it('xóa giờ bắt đầu thì xóa luôn giờ kết thúc', async () => {
+    const fetchMock = mockApi()
+    const { onSaved } = renderSheet({ item: item({ taskId: 5, startTime: '14:00', endTime: '15:00', remindMinutes: 30 }) })
+    setField('Bắt đầu', '')
+    expect(screen.getByLabelText('Kết thúc')).toHaveValue('')
+    await userEvent.click(screen.getByRole('button', { name: 'Lưu' }))
+    await waitFor(() => expect(onSaved).toHaveBeenCalled())
+    expect(calls(fetchMock)).toContainEqual({ url: '/api/tasks/5', method: 'PATCH', body: { startTime: null, endTime: null } })
+  })
 })

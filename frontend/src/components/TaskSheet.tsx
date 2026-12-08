@@ -159,7 +159,8 @@ export default function TaskSheet({ open, date, item, labels, onSaved, onClose, 
 
   function setStart(v: string) {
     // Vừa thêm giờ cho việc chưa có giờ: mặc định nhắc trước 30 phút
-    setForm((f) => ({ ...f, startTime: v, remind: !f.startTime && v && !item?.startTime ? '30' : f.remind }))
+    // Xóa giờ bắt đầu thì xóa luôn giờ kết thúc (ô kết thúc bị khóa, server cũng không nhận kết thúc khi thiếu bắt đầu)
+    setForm((f) => ({ ...f, startTime: v, endTime: v ? f.endTime : '', remind: !f.startTime && v && !item?.startTime ? '30' : f.remind }))
   }
 
   function toggleDay(d: number) {
