@@ -408,10 +408,16 @@ Mọi image đều có bản arm64, vì máy Ampere Always Free chạy ARM.
 **Interfaces:**
 - `.env.example` gồm: `DOMAIN`, `POSTGRES_PASSWORD`, `APP_USERNAME`, `APP_PASSWORD_HASH`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (dạng `mailto:` với email thật; Apple từ chối `localhost`), `OCI_BUCKET`.
 - `Caddyfile`: `{$DOMAIN}` gửi `/api/*` sang `backend:8080`, phần còn lại phục vụ file tĩnh và trả `index.html` cho đường dẫn không có file. Riêng `sw.js` đặt `Cache-Control: no-cache`.
+- **Chỉ Caddy mở cổng ra ngoài (80/443).** Trong `docker-compose.yml`, `backend` và `db` không có `ports:`; chúng chỉ nói chuyện với nhau và với Caddy trong mạng nội bộ của Docker. Lý do: backend tin `X-Forwarded-For` từ IP nội bộ (`server.forward-headers-strategy=native`) để khóa đăng nhập theo IP thật. Nếu cổng 8080 lộ ra Internet thì người ngoài vào thẳng được, bỏ qua Caddy và HTTPS. Security List và iptables cũng chỉ mở 80/443 (và 22 cho SSH).
 
 - [ ] **Step 1:** Trên máy cá nhân chạy `docker compose -f deploy/docker-compose.yml up --build` với `DOMAIN=localhost`. Kỳ vọng: mở được `https://localhost`, đăng nhập được, thêm việc được.
 - [ ] **Step 2:** Viết `backup.sh`: `pg_dump -Fc` → `oci os object put` lên bucket, tên `app-YYYY-MM-DD.dump`; chỉ giữ 3 bản trên máy ảo. Bucket đặt lifecycle rule xóa bản cũ quá 30 ngày. Cron chạy lúc 02:00 giờ VN. Viết `restore-check.sh`: tải bản mới nhất, khôi phục vào một container Postgres tạm, in số dòng của bảng `task`. Kỳ vọng: số dòng khớp với DB đang chạy.
-- [ ] **Step 3:** `README.md` hướng dẫn từng bước: tạo máy ảo Ampere, mở cổng 80/443 ở cả Security List lẫn iptables, cài Docker, đặt bản ghi DuckDNS trỏ về IP công khai, điền `.env`, tạo mã băm mật khẩu và VAPID key, cài OCI CLI, cấu hình cron sao lưu, cách khôi phục. Ghi rõ rủi ro: máy ít dùng có thể bị Oracle thu hồi, nên bản sao lưu nằm trên Object Storage.
+- [ ] **Step 2b: Kiểm tra từ ngoài là cổng 8080 và 5432 không vào được.** Chạy từ một máy khác, không phải máy ảo (ví dụ máy cá nhân dùng 4G):
+  - `curl -m 5 -sS http://<IP công khai>:8080/api/auth/me` → kỳ vọng: lỗi timeout hoặc `Connection refused`, **không** có mã HTTP nào.
+  - `nc -zv -w 5 <IP công khai> 8080` và `nc -zv -w 5 <IP công khai> 5432` → kỳ vọng: thất bại.
+  - `curl -sS -o /dev/null -w "%{http_code}" https://<DOMAIN>/api/auth/me` → kỳ vọng: `401` (đi qua Caddy thì vào được và vẫn đòi đăng nhập).
+  - Trên máy ảo, `docker compose ps` → cột PORTS chỉ có dịch vụ `web` (Caddy) gắn `0.0.0.0:80` và `0.0.0.0:443`.
+- [ ] **Step 3:** `README.md` hướng dẫn từng bước: tạo máy ảo Ampere, mở cổng 80/443 ở cả Security List lẫn iptables (không mở 8080, 5432), cài Docker, đặt bản ghi DuckDNS trỏ về IP công khai, điền `.env`, tạo mã băm mật khẩu và VAPID key, cài OCI CLI, cấu hình cron sao lưu, cách khôi phục. Ghi rõ rủi ro: máy ít dùng có thể bị Oracle thu hồi, nên bản sao lưu nằm trên Object Storage.
 - [ ] **Step 4: Kiểm tra trên iPhone (iOS 17), làm tay theo danh sách:**
   1. Safari mở tên miền → Chia sẻ → Thêm vào MH chính → biểu tượng hiện tên "Hôm nay"
   2. Mở từ biểu tượng → đăng nhập → đóng hẳn app, mở lại thì vẫn vào thẳng
