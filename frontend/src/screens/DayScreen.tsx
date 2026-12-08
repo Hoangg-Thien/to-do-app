@@ -16,6 +16,7 @@ export default function DayScreen({ date, isToday, labels, onBack, refresh }: Pr
   const [data, setData] = useState<(Day & Partial<Today>) | null>(null)
   const [dataFor, setDataFor] = useState('') // data đang giữ là của ngày nào
   const [loadError, setLoadError] = useState(false)
+  const [toggleError, setToggleError] = useState('')
   const [sheetOpen, setSheetOpen] = useState(false)
   const [editing, setEditing] = useState<Item | undefined>()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -41,12 +42,19 @@ export default function DayScreen({ date, isToday, labels, onBack, refresh }: Pr
   }
 
   async function toggle(item: Item) {
-    const flip = (i: Item) => (i === item ? { ...i, done: !i.done } : i)
-    setData((d) => d && { ...d, items: d.items.map(flip), overdue: d.overdue?.map(flip) })
+    const same = (i: Item) => i.taskId === item.taskId && i.seriesId === item.seriesId && i.occurrenceDate === item.occurrenceDate
+    const mark = (done: boolean) => {
+      const set = (i: Item) => (same(i) ? { ...i, done } : i)
+      setData((d) => d && { ...d, items: d.items.map(set), overdue: d.overdue?.map(set) })
+    }
+    mark(!item.done)
+    setToggleError('')
     try {
       await setDone(item, !item.done)
-    } finally {
       load()
+    } catch {
+      mark(item.done)
+      setToggleError('Chưa cập nhật được. Thử lại sau.')
     }
   }
 
@@ -64,6 +72,7 @@ export default function DayScreen({ date, isToday, labels, onBack, refresh }: Pr
       </header>
 
       {loadError && <p role="alert" className="error">Không tải được dữ liệu. Mở lại app để thử lại.</p>}
+      {toggleError && <p role="alert" className="error">{toggleError}</p>}
 
       {data?.overdue && data.overdue.length > 0 && (
         <OverdueSection items={data.overdue} today={data.date} labels={labels} onChanged={load} onOpen={openEdit} />

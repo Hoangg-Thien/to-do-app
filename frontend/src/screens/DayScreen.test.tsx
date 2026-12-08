@@ -86,4 +86,14 @@ describe('DayScreen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Quay lại' }))
     expect(onBack).toHaveBeenCalled()
   })
+
+  it('tick xong bị lỗi (mất mạng) thì trả ô tick về và báo lỗi', async () => {
+    const fetchMock = mockApi()
+    render(<DayScreen date="2026-12-08" isToday labels={LABELS} />)
+    const box = await screen.findByRole('checkbox', { name: 'Xong: Soạn giáo án' })
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
+    await userEvent.click(box)
+    expect(await screen.findByText('Chưa cập nhật được. Thử lại sau.')).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Xong: Soạn giáo án' })).toHaveAttribute('aria-checked', 'false')
+  })
 })
