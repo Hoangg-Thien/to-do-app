@@ -1,0 +1,7 @@
+# Context build là gốc repo (deploy/docker-compose.yml): không gửi bí mật và đồ build vào Docker
+**/.env
+**/node_modules
+**/target
+**/dist
+.git
+.superpowers

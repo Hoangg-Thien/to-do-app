@@ -1,0 +1,15 @@
+# Build trên chính máy ảo ARM (Ampere): các image đều có bản arm64.
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /src
+COPY backend/pom.xml .
+RUN mvn -q -B dependency:go-offline
+COPY backend/src src
+# Test cần Docker (Testcontainers) nên chạy trên máy dev, không chạy trong lúc build image
+RUN mvn -q -B -DskipTests package
+
+FROM eclipse-temurin:21-jre
+RUN useradd --system --uid 10001 app
+COPY --from=build /src/target/thoigian-*.jar /app/app.jar
+USER app
+EXPOSE 8080
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=50", "-jar", "/app/app.jar"]

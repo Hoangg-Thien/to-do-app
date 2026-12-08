@@ -1,0 +1,17 @@
+# Caddy tự xin chứng chỉ HTTPS (Let's Encrypt) cho {$DOMAIN}; DOMAIN=localhost thì dùng chứng chỉ nội bộ.
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Backend chỉ nghe trong mạng Docker; Caddy gắn X-Forwarded-For để backend biết IP thật
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+
+	handle {
+		root * /srv
+		# Service worker phải luôn được kiểm tra lại, không thì bản app mới không tới được máy
+		header /sw.js Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}

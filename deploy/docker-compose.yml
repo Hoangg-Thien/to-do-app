@@ -1,0 +1,58 @@
+# Chạy: cd deploy && docker compose up -d --build   (đọc biến từ deploy/.env)
+# Chỉ dịch vụ web (Caddy) mở cổng ra ngoài. backend và db KHÔNG có "ports:" và không được thêm vào:
+# backend tin X-Forwarded-For từ IP nội bộ, lộ cổng 8080 là bỏ qua được Caddy và HTTPS.
+name: hom-nay
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: thoigian
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?thiếu POSTGRES_PASSWORD trong .env}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U app -d thoigian"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/thoigian
+      DB_USER: app
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      APP_USERNAME: ${APP_USERNAME:?thiếu APP_USERNAME trong .env}
+      APP_PASSWORD_HASH: ${APP_PASSWORD_HASH:?thiếu APP_PASSWORD_HASH trong .env}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.frontend
+    environment:
+      DOMAIN: ${DOMAIN:?thiếu DOMAIN trong .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+volumes:
+  dbdata:
+  caddy_data:
+  caddy_config:
