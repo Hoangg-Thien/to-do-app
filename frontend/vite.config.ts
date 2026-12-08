@@ -35,5 +35,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
+    // Bộ đệm module trên đĩa của Vitest 5 hay làm lần chạy ngay sau khi sửa/thêm file test hỏng cả loạt
+    // ("failed to find the current suite" ở test-setup.ts); tắt đi thì hết, chỉ chậm hơn chút lúc khởi động.
+    fsModuleCache: false,
   },
 })
