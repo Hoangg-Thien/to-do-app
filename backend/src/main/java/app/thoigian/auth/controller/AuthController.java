@@ -3,6 +3,7 @@ package app.thoigian.auth.controller;
 import app.thoigian.auth.service.LoginThrottle;
 import app.thoigian.auth.service.LoginTokens;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -39,16 +40,17 @@ public class AuthController {
 	record LoginRequest(String username, String password) {}
 
 	@PostMapping("/login")
-	ResponseEntity<Void> login(@RequestBody LoginRequest req) {
-		if (throttle.isLocked()) return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
+	ResponseEntity<Void> login(@RequestBody LoginRequest req, HttpServletRequest http) {
+		String ip = http.getRemoteAddr(); // IP thật của người dùng, kể cả sau Caddy (server.forward-headers-strategy)
+		if (throttle.isLocked(ip)) return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
 		boolean ok = !username.isEmpty() && !passwordHash.isEmpty()
 				&& username.equals(req.username())
 				&& req.password() != null && BCRYPT.matches(req.password(), passwordHash);
 		if (!ok) {
-			throttle.recordFailure();
+			throttle.recordFailure(ip);
 			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
 		}
-		throttle.reset();
+		throttle.reset(ip);
 		return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie(tokens.create(), Duration.ofDays(400))).build();
 	}
 

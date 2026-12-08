@@ -56,7 +56,7 @@ class AuthControllerTest extends IntegrationTest {
 
 	@Test
 	void lockedAfterFiveFailuresReturns429EvenWithRightPassword() throws Exception {
-		throttle.reset();
+		throttle.reset("127.0.0.1"); // MockMvc gửi từ 127.0.0.1
 		for (int i = 0; i < 5; i++) {
 			mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
 					.content("{\"username\":\"co\",\"password\":\"sai\"}")).andExpect(status().isUnauthorized());
@@ -64,7 +64,7 @@ class AuthControllerTest extends IntegrationTest {
 		mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
 						.content("{\"username\":\"co\",\"password\":\"matkhau-dung\"}"))
 				.andExpect(status().isTooManyRequests());
-		throttle.reset();
+		throttle.reset("127.0.0.1"); // MockMvc gửi từ 127.0.0.1
 	}
 
 	@org.springframework.beans.factory.annotation.Autowired LoginThrottle throttle;

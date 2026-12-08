@@ -7,25 +7,40 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.HashMap;
+import java.util.Map;
 
-/** Sai 5 lần trong 15 phút thì khóa 15 phút. Chỉ có một tài khoản nên đếm chung. */
+/**
+ * Một IP sai 5 lần trong 15 phút thì IP đó bị khóa 15 phút.
+ * Đếm theo IP để người lạ không khóa được chủ app; IP thật sau Caddy lấy nhờ server.forward-headers-strategy.
+ */
 @Component
 public class LoginThrottle {
 	private static final int MAX_FAILURES = 5;
 	private static final Duration WINDOW = Duration.ofMinutes(15);
 
 	private final Clock clock;
-	private final Deque<Instant> failures = new ArrayDeque<>();
+	private final Map<String, Deque<Instant>> failures = new HashMap<>();
 
 	public LoginThrottle(Clock clock) { this.clock = clock; }
 
-	public synchronized boolean isLocked() {
-		Instant cutoff = clock.instant().minus(WINDOW);
-		while (!failures.isEmpty() && !failures.peekFirst().isAfter(cutoff)) failures.pollFirst();
-		return failures.size() >= MAX_FAILURES;
+	public synchronized boolean isLocked(String ip) {
+		Deque<Instant> q = failures.get(ip);
+		if (q == null) return false;
+		Instant cutoff = cutoff();
+		while (!q.isEmpty() && !q.peekFirst().isAfter(cutoff)) q.pollFirst();
+		if (q.isEmpty()) failures.remove(ip);
+		return q.size() >= MAX_FAILURES;
 	}
 
-	public synchronized void recordFailure() { failures.addLast(clock.instant()); }
+	public synchronized void recordFailure(String ip) {
+		Instant cutoff = cutoff();
+		// Bỏ các IP không còn lần sai nào trong cửa sổ, để map không phình mãi khi bị dò từ nhiều IP
+		failures.values().removeIf(q -> !q.peekLast().isAfter(cutoff));
+		failures.computeIfAbsent(ip, k -> new ArrayDeque<>()).addLast(clock.instant());
+	}
 
-	public synchronized void reset() { failures.clear(); }
+	public synchronized void reset(String ip) { failures.remove(ip); }
+
+	private Instant cutoff() { return clock.instant().minus(WINDOW); }
 }
