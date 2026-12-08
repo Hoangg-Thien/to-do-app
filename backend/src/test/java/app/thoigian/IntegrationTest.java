@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 @SpringBootTest(properties = {
 		"app.username=co",
+		"app.scheduling.enabled=false",
 		// BCrypt của "matkhau-dung"
 		"app.password-hash=$2a$10$8z.aALvBQKVDQ0p2rKSyB.I0GpVBizcfJStMWrtslhpkbDOQQD39C",
 		"app.cookie-secure=true",
