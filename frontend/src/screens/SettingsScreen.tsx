@@ -12,10 +12,15 @@ export default function SettingsScreen({ labels, onLabelsChanged, onLoggedOut }:
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [morning, setMorning] = useState('')
-  const [morningStatus, setMorningStatus] = useState<'' | 'saving' | 'saved' | 'error'>('')
+  const [morningStatus, setMorningStatus] = useState<'' | 'saving' | 'saved' | 'save-error' | 'load-error'>('')
+  const [logoutError, setLogoutError] = useState('')
 
   useEffect(() => {
-    api<{ morningTime: string }>('/settings').then((s) => setMorning(s.morningTime), () => setMorningStatus('error'))
+    // Người dùng đã chọn giờ trước khi phản hồi về thì giữ giờ đã chọn
+    api<{ morningTime: string }>('/settings').then(
+      (s) => setMorning((m) => m || s.morningTime),
+      () => setMorningStatus((st) => st || 'load-error'),
+    )
   }, [])
 
   async function run(action: () => Promise<unknown>) {
@@ -45,14 +50,19 @@ export default function SettingsScreen({ labels, onLabelsChanged, onLoggedOut }:
       await api('/settings', json('PUT', { morningTime: value }))
       setMorningStatus('saved')
     } catch {
-      setMorningStatus('error')
+      setMorningStatus('save-error')
     }
   }
 
   async function logout() {
     if (!window.confirm('Đăng xuất khỏi app trên máy này?')) return
-    await api('/auth/logout', { method: 'POST' }).catch(() => {})
-    onLoggedOut()
+    setLogoutError('')
+    try {
+      await api('/auth/logout', { method: 'POST' })
+      onLoggedOut()
+    } catch {
+      setLogoutError('Chưa đăng xuất được. Thử lại sau.')
+    }
   }
 
   return (
@@ -108,7 +118,8 @@ export default function SettingsScreen({ labels, onLabelsChanged, onLoggedOut }:
           <p className="hint" aria-live="polite">
             {morningStatus === 'saving' ? 'Đang lưu…'
               : morningStatus === 'saved' ? 'Đã lưu'
-              : morningStatus === 'error' ? 'Không lưu được, thử lại sau.'
+              : morningStatus === 'save-error' ? 'Không lưu được, thử lại sau.'
+              : morningStatus === 'load-error' ? 'Không tải được giờ đã lưu.'
               : 'Mỗi sáng app gửi danh sách việc trong ngày vào giờ này.'}
           </p>
           {/* Task 11: <PushToggle/> đặt ở đây */}
@@ -118,6 +129,7 @@ export default function SettingsScreen({ labels, onLabelsChanged, onLoggedOut }:
       <section className="section" aria-labelledby="account-title">
         <h2 id="account-title" className="section-title">Tài khoản</h2>
         <button type="button" className="btn btn-danger settings-logout" onClick={logout}>Đăng xuất</button>
+        {logoutError && <p className="error" role="alert">{logoutError}</p>}
       </section>
     </main>
   )

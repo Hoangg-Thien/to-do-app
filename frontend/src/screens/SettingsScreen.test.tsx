@@ -100,4 +100,45 @@ describe('SettingsScreen: tóm tắt sáng và đăng xuất', () => {
     await waitFor(() => expect(onLoggedOut).toHaveBeenCalled())
     expect(writes()).toEqual([{ url: '/api/auth/logout', method: 'POST', body: undefined }])
   })
+
+  it('tải giờ lỗi thì báo lỗi tải, không báo lỗi lưu', async () => {
+    fetchMock.mockImplementation(async () => new Response(null, { status: 500 }))
+    setup()
+    expect(await screen.findByText('Không tải được giờ đã lưu.')).toBeInTheDocument()
+    expect(screen.queryByText(/Không lưu được/)).not.toBeInTheDocument()
+  })
+
+  it('lưu giờ lỗi thì báo lỗi lưu', async () => {
+    fetchMock.mockImplementation(async (_u, init) =>
+      init?.method === 'PUT' ? new Response(null, { status: 500 }) : Response.json({ morningTime: '06:30' }))
+    setup()
+    const input = screen.getByLabelText('Giờ gửi tóm tắt buổi sáng')
+    await waitFor(() => expect(input).toHaveValue('06:30'))
+    fireEvent.change(input, { target: { value: '07:15' } })
+    expect(await screen.findByText('Không lưu được, thử lại sau.')).toBeInTheDocument()
+  })
+
+  it('phản hồi tải đến muộn không ghi đè giờ vừa chọn', async () => {
+    let answerGet: (r: Response) => void = () => {}
+    fetchMock.mockImplementation((_u, init) => init?.method === 'PUT'
+      ? Promise.resolve(Response.json({ morningTime: '07:15' }))
+      : new Promise<Response>((resolve) => { answerGet = resolve }))
+    setup()
+    const input = screen.getByLabelText('Giờ gửi tóm tắt buổi sáng')
+    fireEvent.change(input, { target: { value: '07:15' } })
+    expect(await screen.findByText('Đã lưu')).toBeInTheDocument()
+    answerGet(Response.json({ morningTime: '06:30' }))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(input).toHaveValue('07:15')
+  })
+
+  it('đăng xuất lỗi thì không coi là đã đăng xuất', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    fetchMock.mockImplementation(async (u) =>
+      String(u) === '/api/auth/logout' ? Promise.reject(new TypeError('Failed to fetch')) : Response.json({ morningTime: '06:30' }))
+    const { onLoggedOut } = setup()
+    await userEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }))
+    expect(await screen.findByText('Chưa đăng xuất được. Thử lại sau.')).toBeInTheDocument()
+    expect(onLoggedOut).not.toHaveBeenCalled()
+  })
 })
