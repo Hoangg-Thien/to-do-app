@@ -104,7 +104,9 @@ export default function TaskSheet({ open, date, item, labels, onSaved, onClose, 
     setError('')
     setWarnings([])
     dayCache.current = new Map()
-  }, [open, item, date])
+    // Chỉ dựng lại form khi mở sheet hoặc đổi việc; ngày của màn đổi (app hiện lại hôm sau) không được xóa chữ đang gõ
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, item])
 
   const isSeries = item?.seriesId != null
   const weekdaysChanged = isSeries && !sameDays(form.weekdays, item!.repeatWeekdays ?? [])

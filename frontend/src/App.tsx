@@ -20,6 +20,8 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('today')
   const [dayDate, setDayDate] = useState<string | null>(null) // khác null = đang mở một ngày từ màn Tuần
   const [labels, setLabels] = useState<Label[]>([])
+  const [today, setToday] = useState(todayVN)
+  const [resumes, setResumes] = useState(0) // tăng mỗi lần app hiện lại từ nền để các màn tải lại dữ liệu
 
   const loadLabels = useCallback(() => {
     api<Label[]>('/labels').then(setLabels).catch(() => {})
@@ -30,6 +32,17 @@ export default function App() {
     const onUnauthorized = () => setAuth('out')
     window.addEventListener('unauthorized', onUnauthorized)
     return () => window.removeEventListener('unauthorized', onUnauthorized)
+  }, [])
+
+  useEffect(() => {
+    // PWA trên iPhone có thể nằm nền qua đêm rồi hiện lại mà không tải lại trang
+    const onVisibility = () => {
+      if (document.visibilityState !== 'visible') return
+      setToday(todayVN())
+      setResumes((n) => n + 1)
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [])
 
   useEffect(() => {
@@ -47,11 +60,11 @@ export default function App() {
   return (
     <div className="app">
       {dayDate ? (
-        <DayScreen key={dayDate} date={dayDate} isToday={dayDate === todayVN()} labels={labels} onBack={() => setDayDate(null)} />
+        <DayScreen key={dayDate} date={dayDate} isToday={dayDate === today} refresh={resumes} labels={labels} onBack={() => setDayDate(null)} />
       ) : tab === 'today' ? (
-        <DayScreen key="today" date={todayVN()} isToday labels={labels} />
+        <DayScreen key="today" date={today} isToday refresh={resumes} labels={labels} />
       ) : tab === 'week' ? (
-        <WeekScreen onOpenDay={setDayDate} />
+        <WeekScreen today={today} refresh={resumes} onOpenDay={setDayDate} />
       ) : (
         <SettingsScreen labels={labels} onLabelsChanged={loadLabels} onLoggedOut={() => setAuth('out')} />
       )}

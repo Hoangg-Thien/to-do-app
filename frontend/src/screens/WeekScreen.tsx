@@ -2,15 +2,16 @@ import { useEffect, useState } from 'react'
 import { api } from '../api/client'
 import type { Week } from '../api/types'
 import Icon from '../components/Icon'
-import { addDays, formatDayTitle, mondayOf, todayVN } from '../lib/dates'
+import { addDays, formatDayTitle, mondayOf } from '../lib/dates'
 import { bookedMinutes, formatBooked } from '../lib/week'
 
 const FULL_DAY_MINUTES = 12 * 60 // thanh "độ kín" đầy khi có 12 tiếng lịch
 
 const shortDate = (d: string) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`
 
-export default function WeekScreen({ onOpenDay }: { onOpenDay: (date: string) => void }) {
-  const today = todayVN()
+type Props = { today: string; onOpenDay: (date: string) => void; /** đổi giá trị = tải lại */ refresh?: number }
+
+export default function WeekScreen({ today, onOpenDay, refresh }: Props) {
   const [monday, setMonday] = useState(() => mondayOf(today))
   const [week, setWeek] = useState<Week | null>(null)
   const [loadError, setLoadError] = useState(false)
@@ -21,7 +22,7 @@ export default function WeekScreen({ onOpenDay }: { onOpenDay: (date: string) =>
       .then((w) => { if (!cancelled) { setWeek(w); setLoadError(false) } })
       .catch(() => { if (!cancelled) setLoadError(true) })
     return () => { cancelled = true }
-  }, [monday])
+  }, [monday, refresh])
 
   const isThisWeek = monday === mondayOf(today)
   const days = week?.days[0]?.date === monday ? week.days : null

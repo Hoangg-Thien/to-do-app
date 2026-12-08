@@ -10,10 +10,11 @@ import { formatDayTitle } from '../lib/dates'
 import { setDone } from '../lib/taskApi'
 import { useAskScope } from '../lib/useAskScope'
 
-type Props = { date: string; isToday: boolean; labels: Label[]; onBack?: () => void }
+type Props = { date: string; isToday: boolean; labels: Label[]; onBack?: () => void; /** đổi giá trị = tải lại */ refresh?: number }
 
-export default function DayScreen({ date, isToday, labels, onBack }: Props) {
+export default function DayScreen({ date, isToday, labels, onBack, refresh }: Props) {
   const [data, setData] = useState<(Day & Partial<Today>) | null>(null)
+  const [dataFor, setDataFor] = useState('') // data đang giữ là của ngày nào
   const [loadError, setLoadError] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [editing, setEditing] = useState<Item | undefined>()
@@ -22,11 +23,11 @@ export default function DayScreen({ date, isToday, labels, onBack }: Props) {
 
   const load = useCallback(() => {
     api<Day & Partial<Today>>(isToday ? '/today' : `/days/${date}`)
-      .then((d) => { setData(d); setLoadError(false) })
+      .then((d) => { setData(d); setDataFor(date); setLoadError(false) })
       .catch(() => setLoadError(true))
   }, [date, isToday])
 
-  useEffect(load, [load])
+  useEffect(() => load(), [load, refresh])
 
   function openAdd() {
     setEditing(undefined)
@@ -98,7 +99,8 @@ export default function DayScreen({ date, isToday, labels, onBack }: Props) {
         )}
       </section>
 
-      {data && <DayNote key={date} date={date} initial={data.note} />}
+      {/* Chờ có dữ liệu của đúng ngày, kẻo ghi chú ngày cũ hiện (và bị lưu) sang ngày mới */}
+      {data && dataFor === date && <DayNote key={date} date={date} initial={data.note} />}
 
       <button type="button" className="fab" aria-label="Thêm việc" onClick={openAdd}>
         <Icon name="plus" size={22} />Thêm

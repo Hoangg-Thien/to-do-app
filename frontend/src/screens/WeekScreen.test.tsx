@@ -39,7 +39,7 @@ const urls = () => fetchMock.mock.calls.map(([u]) => String(u))
 
 describe('WeekScreen', () => {
   it('7 khối từ thứ Hai tới Chủ nhật của tuần này', async () => {
-    render(<WeekScreen onOpenDay={vi.fn()} />)
+    render(<WeekScreen today="2026-12-08" onOpenDay={vi.fn()} />)
     const days = await screen.findAllByRole('button', { name: /^(Thứ|Chủ nhật)/ })
     expect(days.map((d) => d.querySelector('strong')!.textContent)).toEqual([
       'Thứ Hai, 7/12', 'Thứ Ba, 8/12', 'Thứ Tư, 9/12', 'Thứ Năm, 10/12', 'Thứ Sáu, 11/12', 'Thứ Bảy, 12/12', 'Chủ nhật, 13/12',
@@ -48,7 +48,7 @@ describe('WeekScreen', () => {
   })
 
   it('ghi tổng giờ có lịch và số việc không giờ', async () => {
-    render(<WeekScreen onOpenDay={vi.fn()} />)
+    render(<WeekScreen today="2026-12-08" onOpenDay={vi.fn()} />)
     const monday = await screen.findByRole('button', { name: /^Thứ Hai, 7\/12/ })
     expect(within(monday).getByText('5 giờ 30 phút có lịch')).toBeInTheDocument()
     expect(within(monday).getByText('2 việc không giờ')).toBeInTheDocument()
@@ -58,14 +58,14 @@ describe('WeekScreen', () => {
   })
 
   it('hôm nay được làm nổi', async () => {
-    render(<WeekScreen onOpenDay={vi.fn()} />)
+    render(<WeekScreen today="2026-12-08" onOpenDay={vi.fn()} />)
     const tuesday = await screen.findByRole('button', { name: /^Thứ Ba, 8\/12/ })
     expect(tuesday).toHaveAttribute('aria-current', 'date')
     expect(screen.getByRole('button', { name: /^Thứ Hai, 7\/12/ })).not.toHaveAttribute('aria-current')
   })
 
   it('nút ‹ và › chuyển tuần', async () => {
-    render(<WeekScreen onOpenDay={vi.fn()} />)
+    render(<WeekScreen today="2026-12-08" onOpenDay={vi.fn()} />)
     await screen.findByRole('button', { name: /^Thứ Hai, 7\/12/ })
     await userEvent.click(screen.getByRole('button', { name: 'Tuần sau' }))
     expect(await screen.findByRole('button', { name: /^Thứ Hai, 14\/12/ })).toBeInTheDocument()
@@ -77,7 +77,7 @@ describe('WeekScreen', () => {
 
   it('bấm vào một ngày thì mở ngày đó', async () => {
     const onOpenDay = vi.fn()
-    render(<WeekScreen onOpenDay={onOpenDay} />)
+    render(<WeekScreen today="2026-12-08" onOpenDay={onOpenDay} />)
     await userEvent.click(await screen.findByRole('button', { name: /^Thứ Năm, 10\/12/ }))
     expect(onOpenDay).toHaveBeenCalledWith('2026-12-10')
   })
