@@ -24,7 +24,9 @@ public class AuthFilter extends OncePerRequestFilter {
 
 	@Override
 	protected boolean shouldNotFilter(HttpServletRequest req) {
-		String path = req.getRequestURI();
+		// Không dùng getRequestURI(): đó là đường dẫn thô, "/%61pi/..." hay "/api;x/..." sẽ lọt qua
+		// trong khi Spring vẫn giải mã ra /api/... Servlet path + path info đã giải mã và bỏ ";...".
+		String path = req.getServletPath() + (req.getPathInfo() == null ? "" : req.getPathInfo());
 		return !path.startsWith("/api/") || OPEN.contains(path);
 	}
 
