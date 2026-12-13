@@ -401,6 +401,8 @@ Gọi skill `ui-ux-pro-max`.
 
 ### Task 13: Đưa lên Oracle, HTTPS, sao lưu, thử trên iPhone
 
+> **Cập nhật 13/12/2026:** Oracle không tạo được máy free, Google Cloud đòi trả trước, nên đổi sang gói free Sandbox của Northflank. Một image duy nhất ([Dockerfile](../../../Dockerfile) ở gốc repo): Spring Boot trả cả API lẫn giao diện, Northflank lo HTTPS nên bỏ Caddy và DuckDNS. PostgreSQL là addon của Northflank. Sao lưu bằng cron job `pg_dump` đẩy lên repo GitHub riêng tư thay cho Object Storage. Manifest đổi tên thành `manifest.json`. Các bước làm theo [deploy/README.md](../../../deploy/README.md); phần dưới đây là bản gốc cho Oracle.
+
 **Files:** Create `deploy/Dockerfile.backend` (multi-stage `maven:3.9-eclipse-temurin-21` → `eclipse-temurin:21-jre`), `deploy/Dockerfile.frontend` (`node:22` build → `caddy:2`), `docker-compose.yml` (db, backend, web), `Caddyfile`, `.env.example`, `backup.sh`, `restore-check.sh`, `README.md`
 
 Mọi image đều có bản arm64, vì máy Ampere Always Free chạy ARM.

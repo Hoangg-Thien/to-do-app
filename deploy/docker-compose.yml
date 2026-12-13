@@ -1,7 +1,7 @@
-# Chạy: cd deploy && docker compose up -d --build   (đọc biến từ deploy/.env)
-# Chỉ dịch vụ web (Caddy) mở cổng ra ngoài. backend và db KHÔNG có "ports:" và không được thêm vào:
-# backend tin X-Forwarded-For từ IP nội bộ, lộ cổng 8080 là bỏ qua được Caddy và HTTPS.
-name: hom-nay
+# Thử image production ở máy cá nhân, giới hạn RAM/CPU giống gói free của Northflank:
+#   docker compose -f deploy/docker-compose.yml up --build      rồi mở http://localhost:8080
+# Đọc APP_USERNAME, APP_PASSWORD_HASH (và VAPID_* nếu muốn thử thông báo) từ deploy/.env. Trên Northflank không dùng file này.
+name: hom-nay-local
 
 services:
   db:
@@ -9,50 +9,30 @@ services:
     environment:
       POSTGRES_DB: thoigian
       POSTGRES_USER: app
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?thiếu POSTGRES_PASSWORD trong .env}
-    volumes:
-      - dbdata:/var/lib/postgresql/data
+      POSTGRES_PASSWORD: app
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U app -d thoigian"]
-      interval: 5s
+      interval: 3s
       retries: 20
-    restart: unless-stopped
 
-  backend:
+  app:
     build:
       context: ..
-      dockerfile: deploy/Dockerfile.backend
+      dockerfile: Dockerfile
     environment:
       DB_URL: jdbc:postgresql://db:5432/thoigian
       DB_USER: app
-      DB_PASSWORD: ${POSTGRES_PASSWORD}
-      APP_USERNAME: ${APP_USERNAME:?thiếu APP_USERNAME trong .env}
-      APP_PASSWORD_HASH: ${APP_PASSWORD_HASH:?thiếu APP_PASSWORD_HASH trong .env}
+      DB_PASSWORD: app
+      APP_USERNAME: ${APP_USERNAME:?thiếu APP_USERNAME trong deploy/.env}
+      APP_PASSWORD_HASH: ${APP_PASSWORD_HASH:?thiếu APP_PASSWORD_HASH trong deploy/.env}
+      APP_COOKIE_SECURE: "false" # http://localhost; trên Northflank là https nên giữ mặc định true
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
-      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:admin@example.com}
+    ports:
+      - "8080:8080"
+    mem_limit: 512m
+    cpus: 0.2
     depends_on:
       db:
         condition: service_healthy
-    restart: unless-stopped
-
-  web:
-    build:
-      context: ..
-      dockerfile: deploy/Dockerfile.frontend
-    environment:
-      DOMAIN: ${DOMAIN:?thiếu DOMAIN trong .env}
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      - backend
-    restart: unless-stopped
-
-volumes:
-  dbdata:
-  caddy_data:
-  caddy_config:

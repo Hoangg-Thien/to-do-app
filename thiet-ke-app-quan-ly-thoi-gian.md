@@ -99,7 +99,7 @@ Giao diện và thông báo toàn tiếng Việt.
 
 - Giao diện: React, TypeScript, PWA.
 - Backend: Spring Boot, PostgreSQL.
-- Chạy trên một máy ảo Oracle Cloud Always Free. Cần thẻ để đăng ký, máy ít dùng có thể bị thu hồi, và có lúc hết máy free để tạo.
+- Chạy trên gói free Sandbox của Northflank (chạy liên tục, không ngủ): một service Spring Boot trả cả API lẫn giao diện, một PostgreSQL addon, một cron job sao lưu. Ban đầu chọn máy ảo Oracle Cloud Always Free; 13/12/2026 đổi sang Northflank vì Oracle không tạo được máy free (cả ARM lẫn AMD micro) và Google Cloud đòi trả trước 800.000đ.
 - HTTPS bằng tên miền phụ miễn phí (ví dụ DuckDNS).
 - Phát triển trên máy cá nhân trước. Cần đưa lên mạng khi thử thông báo trên iPhone.
 - Không thêm hạ tầng (Redis, Kafka...) khi chưa có vấn đề cụ thể cần giải quyết.

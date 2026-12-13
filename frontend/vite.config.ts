@@ -12,6 +12,8 @@ export default defineConfig({
       filename: 'sw.ts',
       registerType: 'autoUpdate',
       injectManifest: { globPatterns: ['**/*.{js,css,html,png,svg}'] },
+      // .json thay cho .webmanifest: server nào cũng trả đúng Content-Type (Tomcat không biết đuôi .webmanifest)
+      manifestFilename: 'manifest.json',
       manifest: {
         name: 'Hôm nay',
         short_name: 'Hôm nay',
