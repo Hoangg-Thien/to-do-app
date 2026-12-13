@@ -20,7 +20,7 @@ Gói free có 2 service, 2 job, 1 database. Ở đây dùng 1 service, 1 job, 1 
 
 1. Vào <https://northflank.com> → **Sign up** → **Continue with GitHub** (dùng đúng tài khoản GitHub chứa repo `to-do-app`).
 2. Chọn gói **Sandbox / Free**. Northflank bắt thêm thẻ Visa/Mastercard để chống lạm dụng nhưng **không trừ tiền** khi chỉ dùng tài nguyên free (nút nào ghi "Not available due to free project limits" là không chọn được, nên không lỡ tay chọn gói trả phí).
-3. Cho Northflank đọc repo: team → **Integrations → Git providers → Link GitHub**, chọn **Only select repositories**: `to-do-app` (và `hom-nay-backup` ở bước 6).
+3. Cho Northflank đọc repo: team → **Integrations → Git providers → Link GitHub**, chọn **Only select repositories**: `to-do-app` (repo sao lưu ở bước 6 không cần thêm vào đây, job đẩy lên đó bằng token riêng).
    - Nếu app GitHub đã cài từ trước mà Northflank vẫn ghi "No GitHub accounts linked": ở trang GitHub mở ra (Settings → Applications → Northflank), bấm **All repositories** rồi bấm lại **Only select repositories** (danh sách repo giữ nguyên) để nút **Save** sáng lên → Save. GitHub sẽ quay về Northflank và nối xong.
 
 ## 2. Chuẩn bị bí mật (làm ở máy cá nhân)
@@ -99,13 +99,13 @@ Mở địa chỉ app trên trình duyệt máy tính → đăng nhập → thê
 3. Northflank → **Create new → Job → Cron job**:
    - Name: `backup`. Repository `to-do-app`, cùng nhánh với service `app`.
    - Build type **Dockerfile**: Dockerfile location `/deploy/backup/Dockerfile`, build context `/`.
-   - **Schedule:** `0 19 * * *`. Nếu Northflank tính giờ theo UTC thì 19:00 UTC = **02:00 giờ Việt Nam**. Commit trong repo sao lưu ghi giờ Việt Nam, xem đó để chắc là chạy đúng giờ.
+   - **Schedule:** bật, `0 19 * * *`, Timezone **UTC** (19:00 UTC = **02:00 giờ Việt Nam**). Commit trong repo sao lưu ghi giờ Việt Nam, xem đó để chắc là chạy đúng giờ.
    - Concurrency: **Forbid**. Resources: nhỏ nhất.
    - Environment variables (riêng cho job này, **không** để trong secret group):
      - `BACKUP_REPO` = `github.com/<tên GitHub>/hom-nay-backup`
      - `GITHUB_TOKEN` = token ở trên (đánh dấu là secret nếu có tuỳ chọn)
    - `DATABASE_URL` đã có từ secret group.
-4. Bấm **Run now** một lần → log in ra `đã sao lưu ... byte` → repo `hom-nay-backup` có file `thoigian.sql`.
+4. Chờ build xong rồi bấm **Run** một lần. Nếu nút **Run job** mờ: mở mục **Deployment** trong hộp thoại, chọn bản build ở ô **Build**. Log in ra `đã sao lưu ... byte` → repo `hom-nay-backup` có file `thoigian.sql`.
 
 Mỗi đêm có một commit nếu dữ liệu đổi (không đổi thì bỏ qua). Muốn lấy bản của ngày nào thì xem lịch sử commit của `thoigian.sql`.
 
