@@ -4,7 +4,7 @@ Gói free của Northflank chạy **liên tục, không ngủ**, nên job nhắc
 
 | Thành phần trên Northflank | Là gì | Build từ |
 |---|---|---|
-| Addon **PostgreSQL** `db` | Database | Northflank lo |
+| Addon **PostgreSQL** `hom-nay-db` | Database | Northflank lo |
 | Service `app` | Spring Boot trả cả API (`/api`) lẫn giao diện; Northflank lo HTTPS | [`/Dockerfile`](../Dockerfile) |
 | Cron job `backup` | 02:00 mỗi đêm: `pg_dump` rồi đẩy lên một repo GitHub riêng tư | [`/deploy/backup/Dockerfile`](backup/Dockerfile) |
 
@@ -19,8 +19,9 @@ Gói free có 2 service, 2 job, 1 database. Ở đây dùng 1 service, 1 job, 1 
 ## 1. Đăng ký
 
 1. Vào <https://northflank.com> → **Sign up** → **Continue with GitHub** (dùng đúng tài khoản GitHub chứa repo `to-do-app`).
-2. Chọn tài khoản cá nhân, gói **Sandbox / Free**. Nếu bị hỏi thẻ: dừng lại, hỏi trước khi nhập.
-3. Cho Northflank đọc repo: **Account settings → Git → GitHub → Configure / Install**, chọn **Only select repositories**: `to-do-app` (và `hom-nay-backup` ở bước 6).
+2. Chọn gói **Sandbox / Free**. Northflank bắt thêm thẻ Visa/Mastercard để chống lạm dụng nhưng **không trừ tiền** khi chỉ dùng tài nguyên free (nút nào ghi "Not available due to free project limits" là không chọn được, nên không lỡ tay chọn gói trả phí).
+3. Cho Northflank đọc repo: team → **Integrations → Git providers → Link GitHub**, chọn **Only select repositories**: `to-do-app` (và `hom-nay-backup` ở bước 6).
+   - Nếu app GitHub đã cài từ trước mà Northflank vẫn ghi "No GitHub accounts linked": ở trang GitHub mở ra (Settings → Applications → Northflank), bấm **All repositories** rồi bấm lại **Only select repositories** (danh sách repo giữ nguyên) để nút **Save** sáng lên → Save. GitHub sẽ quay về Northflank và nối xong.
 
 ## 2. Chuẩn bị bí mật (làm ở máy cá nhân)
 
@@ -32,9 +33,9 @@ Gói free có 2 service, 2 job, 1 database. Ở đây dùng 1 service, 1 job, 1 
 
 ## 3. Tạo project và database
 
-1. **Create project**: tên `hom-nay`, region chọn cái gần Việt Nam nhất mà gói free cho chọn (Singapore nếu có; ở Mỹ/Âu cũng được, nhắc việc không bị ảnh hưởng).
+1. Gói free có sẵn project `default` (region **Europe - West, London**: gói free chỉ cho region này). Dùng luôn project đó; ở xa Việt Nam không ảnh hưởng nhắc việc.
 2. Trong project → **Create new → Addon → PostgreSQL**:
-   - Name: `db`, Version: **16**.
+   - Name: `hom-nay-db` (tên tối thiểu 3 ký tự), Version: **16**.
    - Tài nguyên và dung lượng: chọn **nhỏ nhất** (app chỉ dùng vài MB).
    - **Không** bật Public access (DB chỉ cho các thành phần trong project dùng).
    - Create, chờ trạng thái **Running**.
@@ -51,9 +52,9 @@ Project → **Create new → Secret group**, tên `hom-nay-secrets`, áp dụng 
 | `APP_PASSWORD_HASH` | mã băm ở bước 2, dán nguyên chuỗi `$2a$10$...`, **không** thêm dấu nháy |
 | `VAPID_PUBLIC_KEY` | khóa public ở bước 2 |
 | `VAPID_PRIVATE_KEY` | khóa private ở bước 2 |
-| `VAPID_SUBJECT` | `mailto:<email thật>` (Apple từ chối `localhost` hay email giả) |
+| `VAPID_SUBJECT` | địa chỉ app `https://...code.run` (thêm sau khi tạo service ở bước 5). Apple từ chối `localhost` hay email giả; dùng địa chỉ app thì khỏi lộ email cá nhân |
 
-**Linked addons** → chọn `db`, tick các khóa dưới đây và đặt **alias** đúng như bảng (app đọc các tên bên phải):
+**Linked addons** → chọn `hom-nay-db`, tick các khóa dưới đây và đặt **alias** đúng như bảng (app đọc các tên bên phải):
 
 | Khóa của addon | Alias | Ai dùng |
 |---|---|---|
@@ -72,11 +73,11 @@ Project → **Create new → Service → Combined service** (vừa build vừa c
 - **Repository:** `to-do-app`, **Branch:** nhánh bạn push code lên (hiện là `feat/app-v1`; sau khi gộp vào `main` thì đổi sang `main`).
 - **Build type:** **Dockerfile**. Dockerfile location: `/Dockerfile`. Build context: `/`.
 - **Networking → Ports:** port `8080`, protocol **HTTP**, bật **Publicly expose this port to the internet**.
-- **Resources:** gói **512 MB RAM** (thường tên `nf-compute-20`), 1 instance. Nếu gói free không cho 512 MB thì dừng lại, hỏi trước.
-- **Health checks** (nếu có mục này): thêm kiểu **HTTP**, path `/`, port `8080`, **initial delay 120 giây**. Backend khởi động mất khoảng 1 phút vì CPU của gói free yếu; delay ngắn quá Northflank sẽ tưởng app chết và khởi động lại liên tục.
+- **Resources:** đổi Compute plan từ `nf-compute-10` (256 MB, mặc định, không đủ cho Spring Boot) sang **`nf-compute-20`** (0.2 vCPU, 512 MB, nằm trong gói free), 1 instance.
+- **Advanced → Health checks → Add health check:** Type **Readiness Probe**, protocol **HTTP**, path `/`, port `8080 (p01)`, Advanced configuration: **initial delay 90**, interval 30. Backend khởi động mất khoảng 1 phút vì CPU của gói free yếu. Dùng readiness (không dùng liveness) để app khởi động chậm cũng không bị giết và khởi động lại liên tục.
 - Biến môi trường: không cần thêm gì (đã có trong secret group). Giới hạn RAM của Java đã đặt sẵn trong Dockerfile.
 
-Create. Lần build đầu mất khoảng 5–10 phút. Xem tiến độ ở tab **Builds**, log app ở tab **Logs**: thấy `Started ThoiGianApplication` là chạy.
+Create. Lần build đầu mất khoảng 3–10 phút. Xem tiến độ ở tab **Builds**, log app ở tab **Logs**: thấy `Started ThoiGianApplication` là chạy.
 
 Địa chỉ app nằm ở tab **Networking / Ports** (dạng `https://...code.run`).
 
@@ -117,10 +118,10 @@ git clone https://github.com/<tên GitHub>/hom-nay-backup.git
 
 ### Khôi phục thật (khi mất database)
 
-1. Tạo lại addon `db` như bước 3 (DB mới, rỗng), link lại vào secret group như bước 4.
+1. Tạo lại addon `hom-nay-db` như bước 3 (DB mới, rỗng), link lại vào secret group như bước 4.
 2. Trên Northflank, **tạm dừng** service `app` (Scale về 0 instance) để app không tự tạo bảng trước.
 3. Cài [Northflank CLI](https://northflank.com/docs/v1/api/use-the-cli), rồi mở đường nối từ máy cá nhân tới DB:
-   `northflank forward addon --projectId hom-nay --addonId db`
+   `northflank forward addon --projectId default --addonId hom-nay-db`
 4. Ở cửa sổ khác: `psql "<POSTGRES_URI lấy ở trang Connection details của addon>" -v ON_ERROR_STOP=1 < hom-nay-backup/thoigian.sql`
 5. Bật lại service `app` (1 instance).
 
